@@ -28,4 +28,4 @@
     - /usr/local/lib/virtualhere
     - /usr/local/sbin/vhusbdarm64
     - /etc/nftables.d/35-virtualhere.nft
-  notify: [Reload nftables, Reload systemd, Remove VirtualHere's base image]
+  notify: [Reload nftables for usbip, Reload systemd for usbip, Remove VirtualHere's base image]

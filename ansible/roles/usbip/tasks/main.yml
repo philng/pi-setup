@@ -42,7 +42,7 @@
   loop:
     - usbipd.service
     - usbip-bind@.service
-  notify: [Reload systemd, Restart usbipd]
+  notify: [Reload systemd for usbip, Restart usbipd]
 
 - name: Install udev export rules
   ansible.builtin.template:
@@ -60,7 +60,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Reload nftables
+  notify: Reload nftables for usbip
 
 - name: Flush handlers so units exist before enabling
   ansible.builtin.meta: flush_handlers
