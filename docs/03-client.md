@@ -64,10 +64,7 @@ Moonlight quits the app   -> Vibepollo "undo": usbip-stream.ps1 detach -> dongle
 Install the latest release of
 [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases) (x64 installer,
 run as Administrator). Its drivers are Microsoft-signed, so no test-signing
-mode. It puts `usbip.exe` in `C:\Program Files\USBip`. USBAnywhere is a GUI on
-top of the same driver; if you installed it earlier, uninstall it first so only
-one copy of the driver is installed and its auto-reconnect favourites don't
-fight the script.
+mode. It puts `usbip.exe` in `C:\Program Files\USBip`.
 
 The Steam Controller Puck needs the Pi's relay (on by default, see
 [Why the relay](02-usbip-server.md#why-the-relay)): current usbip-win2

@@ -1,16 +1,9 @@
 ---
-# Both USB roles in one play with `when`, as in site.yml, so a handler name the
-# two roles share (only one of them would ever run) shows up here as a missing
-# firewall rule in verify.
 - name: Converge
   hosts: all
   become: true
   vars:
-    usb_server: usbip
     usbip_ports: ["1-1.3"]
   roles:
     - base
-    - role: usbip
-      when: usb_server == 'usbip'
-    - role: virtualhere
-      when: usb_server == 'virtualhere'
+    - usbip

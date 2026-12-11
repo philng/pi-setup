@@ -60,8 +60,6 @@ Handy knobs (put them in `ansible/inventory/group_vars/` or `host_vars/`):
 
 ## What the usbip role does
 
-(To try VirtualHere on a Pi instead, see [virtualhere.md](virtualhere.md).)
-
 - Installs `usbip`, loads the `usbip_host` kernel module at boot, and serves
   USB/IP on TCP 3240 (LAN only).
 - Puts a small relay (`usbip-relay.service`) on 3240, in front of `usbipd` on
@@ -83,8 +81,7 @@ Handy knobs (put them in `ansible/inventory/group_vars/` or `host_vars/`):
 
 ### Why the relay
 
-Windows clients (usbip-win2 0.9.8.1 and older, and USBAnywhere, which bundles
-the same driver) wrongly mark control transfers "fail if the device sends
+Windows clients (usbip-win2 0.9.8.1 and older) wrongly mark control transfers "fail if the device sends
 less than asked for". Linux honours that, so when a device answers a HID
 `GET_REPORT` with a short reply (legal USB, and fine when it's plugged into
 Windows directly) the request fails. The Steam Controller Puck (`28de:1304`)

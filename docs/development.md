@@ -74,7 +74,6 @@ passes when every job passed or was skipped, so it is the one to require.
 What CI can't prove is checked by hand on the Pis:
 
 - [usbip server](02-usbip-server.md#smoke-test-on-the-real-pi) (`pilab-living`, `pilab-rack`)
-- [VirtualHere](virtualhere.md#smoke-test-on-the-real-pi) (a USB Pi switched to `usb_server: virtualhere`)
 - [OctoPrint](octoprint.md#5-smoke-test-on-the-real-pi) (`octopi`)
 - [Tailscale](tailscale.md#smoke-test-on-the-real-pis) (every Pi)
 - [Settings re-applied to deployed Pis](changing-settings.md#smoke-test-on-the-real-pis) (every Pi)
@@ -82,12 +81,11 @@ What CI can't prove is checked by hand on the Pis:
 ## Design choices
 
 - **Raspberry Pi OS Lite 64-bit (Trixie).** Standard kernel and packages, first-boot
-  setup through cloud-init, and what USBAnywhere's Pi fixes are tested on.
+  setup through cloud-init.
 - **One repo, one Ansible role per service.** New services are new roles; new Pis are
   new inventory groups.
 - **Host vs. containers.** usbip runs on the host (it is kernel modules plus a daemon
   that owns the USB hardware). Other services run as Podman containers managed by
-  Quadlet, so each one is a normal systemd unit: rootless where possible, rootful and
-  privileged for VirtualHere, which owns the USB hardware too.
+  Quadlet, so each one is a normal systemd unit, rootless where possible.
 - **SD card now, USB SSD later.** Moving to the SSD is "flash the SSD, re-run Ansible",
   not cloning.
