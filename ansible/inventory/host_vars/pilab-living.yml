@@ -5,4 +5,4 @@
 #   virtualhere  VirtualHere USB Server in a container; Windows uses the
 #                VirtualHere client. Free for one device at a time.
 # Change it and run: make apply LIMIT=pilab-living (the other one is turned off).
-usb_server: virtualhere
+usb_server: usbip
