@@ -55,9 +55,17 @@ Windows, and the moment Moonlight starts a stream the controllers are attached.
 When you quit the stream they go back to the Pi.
 
 ```
-Moonlight starts a stream -> Vibepollo "do":   usbip-stream.ps1 attach -> every dongle the Pi exports
+Moonlight starts a stream -> Vibepollo "do":   usbip-stream.ps1 attach -> the Steam puck and Flydigi dongle
+during the stream         -> "pi-setup usbip watch" task: re-attaches a dongle that drops
 Moonlight quits the app   -> Vibepollo "undo": usbip-stream.ps1 detach -> dongles back on the Pi
 ```
+
+Dongles are picked by USB ID, not by the port they're in on the Pi, so you can
+move one to another port. The default is the Steam Controller Puck
+(`28de:1304`) and the Flydigi dongle (`37d7:6001`). For others, install with
+`-Devices`, for example `install.ps1 -Devices 28de:1304,37d7:6001,2dc8:3106`
+(IDs from `usbip list -r pilab-living`), or `-Devices all` for everything the Pi
+exports.
 
 ### 1. Install usbip-win2
 
@@ -78,11 +86,13 @@ In an **Administrator** PowerShell, from a clone of this repo (or just the
 ```powershell
 powershell -ExecutionPolicy Bypass -File client\windows\install.ps1
 # or, if Windows can't resolve the name: ... install.ps1 -Server 192.168.1.117
+# other dongles:                          ... install.ps1 -Devices 28de:1304,37d7:6001,2dc8:3106
 ```
 
-It copies `usbip-stream.ps1` to `C:\ProgramData\pi-setup`, lists what the Pi
-exports right now to prove it can reach it, and prints the two commands for
-the next step. Run it again after pulling changes to this repo.
+It copies `usbip-stream.ps1` to `C:\ProgramData\pi-setup`, registers and
+starts the **pi-setup usbip watch** scheduled task, lists what the Pi exports
+right now to prove it can reach it, and prints the two commands for the next
+step (with your `-Server` and `-Devices` in them). Run it again after pulling changes to this repo.
 
 ### 3. Add the commands to Vibepollo
 
@@ -95,22 +105,26 @@ Vibepollo web UI (`https://localhost:47990`) > **Configuration** > **General** >
 | Undo command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\ProgramData\pi-setup\usbip-stream.ps1" detach` |
 | Run as administrator | ticked (attaching needs admin rights) |
 
-Add `-Server 192.168.1.117` to both if you installed with `-Server`. Save and
+Use the commands `install.ps1` printed if you gave it `-Server` or `-Devices`. Save and
 **Apply**. A global command runs for every app; to limit it to some apps, add
 the same pair under that app's **Command Preparations** instead.
 
 ### How it behaves
 
-- **attach** asks the Pi what it exports and attaches all of it. If the Pi
-  doesn't answer yet (the PC has only just woken up), it retries for up to 20
-  seconds.
+- **attach** asks the Pi what it exports and attaches the wanted dongles,
+  matched by USB ID. If the Pi doesn't answer yet (the PC has only just woken
+  up), it retries for up to 20 seconds. A wanted dongle the Pi doesn't export
+  (unplugged, or a Linux PC has it) is named in the log.
 - **It never blocks a stream.** The script always exits successfully, because a
   failing "do" command stops the stream from starting. If the Pi is off, you
   get a stream without the dongles, and the reason is in the log.
-- **Mid-stream drops** (the Pi reboots, a network blip) are handled by the
-  usbip-win2 driver itself: it re-attaches the device in the background, first
-  after 30 seconds, then backing off. A dongle replugged into the Pi mid-stream
-  is picked up the same way, or straight away on the next stream.
+- **Mid-stream drops** (the Pi reboots, a network blip, a dongle replugged into
+  another port) are fixed by the **pi-setup usbip watch** task within about 5
+  seconds of the Pi exporting the dongle again. The task starts with Windows as
+  SYSTEM, so it works without a login after Wake-on-LAN, and Windows restarts
+  it if it stops. It only acts while a stream runs (between attach and
+  detach), so between streams a Linux PC can have the dongles. The usbip-win2
+  driver also retries on its own, after 30 seconds and then backing off.
 - **detach** stops any pending re-attach attempts and detaches every USB/IP
   device, so the dongles are free for the Linux client or another PC.
 - The undo command runs when the app quits in Moonlight. Just closing Moonlight
@@ -125,8 +139,8 @@ Try it by hand without streaming (Administrator PowerShell):
 & "C:\ProgramData\pi-setup\usbip-stream.ps1" detach
 ```
 
-`install.ps1 -Uninstall` removes the script; also delete the two commands in
-Vibepollo.
+`install.ps1 -Uninstall` removes the script and the scheduled task; also
+delete the two commands in Vibepollo.
 
 Only one machine can hold a dongle at a time. If a Linux PC still has them,
 stop `usbip-autoattach` there first.
@@ -145,7 +159,11 @@ CI covers the script's logic with a fake `usbip.exe`; these need the real thing.
 - [ ] With the Steam Controller Puck attached, Steam lists the controller and
       Steam Input works in game (not just the lizard-mode mouse).
 - [ ] Mid-stream, reboot the Pi (`sudo reboot`): the controllers come back on
-      their own within a minute or two of it booting.
+      their own within seconds of it booting (the log says `watch attached`).
+- [ ] Mid-stream, move the Flydigi dongle to another port on the Pi: it's back
+      within about 5 seconds.
+- [ ] After quitting the stream, `usbip list -r pilab-living` still shows the
+      dongles a minute later (the watch task leaves them alone between streams).
 
 ## Moonlight / Sunshine notes
 
@@ -162,5 +180,6 @@ CI covers the script's logic with a fake `usbip.exe`; these need the real thing.
 against a fake `usbip` that prints real `usbip list -r` / `usbip port` output,
 and checks that it attaches every exported device, retries failures and
 detaches everything on stop. `tests/client/test-windows-stream.sh` runs
-`usbip-stream.ps1` under PowerShell 7 the same way: retrying a Pi that isn't up yet, giving up without
-failing the stream, and detaching.
+`usbip-stream.ps1` under PowerShell 7 the same way: picking dongles by USB ID,
+retrying a Pi that isn't up yet, giving up without failing the stream,
+detaching, and the watch re-attaching only what dropped, only during a stream.
