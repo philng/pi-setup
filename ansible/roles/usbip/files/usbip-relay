@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""USB/IP relay in front of usbipd that fixes a usbip-win2 bug.
+
+usbip-win2 (0.9.8.1 and older, and USBAnywhere, which bundles its driver) sets
+URB_SHORT_NOT_OK on control IN transfers. The Linux kernel honours the flag, so
+a device that answers a control request with fewer bytes than asked for fails
+it with -EREMOTEIO (-121), although a short control reply is legal USB and
+works when the device is plugged into Windows directly. HID GET_REPORT is the
+usual victim: Steam can't initialise the Steam Controller puck (28de:1304)
+and some HID tokens aren't found.
+
+Fixed upstream in usbip-win2 commit c001d4f (issue #203), not yet in a signed
+release. Until then this relay listens on the public USB/IP port, forwards
+everything to usbipd on a loopback port, and clears URB_SHORT_NOT_OK on
+CMD_SUBMITs for endpoint 0 IN. Everything else passes through unchanged.
+
+  usbip-relay LISTEN_PORT BACKEND_PORT     e.g. usbip-relay 3240 3242
+"""
+import asyncio
+import logging
+import socket
+import struct
+import sys
+
+OP_REQ_IMPORT = 0x8003
+USBIP_CMD_SUBMIT = 1
+USBIP_CMD_UNLINK = 2
+USBIP_DIR_OUT = 0
+USBIP_DIR_IN = 1
+URB_SHORT_NOT_OK = 0x0001
+HEADER = 48  # struct usbip_header on the wire
+ISO_DESC = 16  # struct usbip_iso_packet_descriptor
+
+log = logging.getLogger("usbip-relay")
+
+
+def fix_submit(header: bytes) -> bytes:
+    """Return the 48-byte CMD_SUBMIT header with URB_SHORT_NOT_OK cleared on EP0 IN."""
+    _cmd, _seq, _devid, direction, ep, flags = struct.unpack_from(">IIIIII", header)
+    if ep == 0 and direction == USBIP_DIR_IN and flags & URB_SHORT_NOT_OK:
+        return header[:20] + struct.pack(">I", flags & ~URB_SHORT_NOT_OK) + header[24:]
+    return header
+
+
+def submit_payload(header: bytes) -> int:
+    """Bytes that follow a CMD_SUBMIT header: OUT data, then iso descriptors."""
+    direction, length, _start, packets = struct.unpack_from(">I8xIIi", header, 12)
+    size = length if direction == USBIP_DIR_OUT else 0
+    if packets > 0:
+        size += packets * ISO_DESC
+    return size
+
+
+async def pipe(reader, writer):
+    while data := await reader.read(65536):
+        writer.write(data)
+        await writer.drain()
+
+
+async def client_to_backend(reader, writer, peer):
+    """The import handshake, then the URB stream, fixing EP0 IN submits."""
+    op = await reader.readexactly(8)
+    writer.write(op)
+    _version, code = struct.unpack_from(">HH", op)
+    if code != OP_REQ_IMPORT:
+        # Device list or something we don't know: nothing to fix.
+        await pipe(reader, writer)
+        return
+    busid = await reader.readexactly(32)
+    writer.write(busid)
+    await writer.drain()
+    log.info("%s imports %s", peer, busid.split(b"\0")[0].decode(errors="replace"))
+    while True:
+        try:
+            header = await reader.readexactly(HEADER)
+        except asyncio.IncompleteReadError as e:
+            if e.partial:
+                writer.write(e.partial)
+            return
+        cmd = struct.unpack_from(">I", header)[0]
+        if cmd == USBIP_CMD_SUBMIT:
+            writer.write(fix_submit(header))
+            size = submit_payload(header)
+            if size:
+                writer.write(await reader.readexactly(size))
+        elif cmd == USBIP_CMD_UNLINK:
+            writer.write(header)
+        else:
+            # Lost track of the stream: stop parsing rather than corrupt it.
+            log.warning("%s sent unknown command %#x; passing the rest through as is", peer, cmd)
+            writer.write(header)
+            await pipe(reader, writer)
+            return
+        await writer.drain()
+
+
+def tune(writer):
+    sock = writer.get_extra_info("socket")
+    if sock is not None:
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+
+
+async def handle(c_reader, c_writer, backend_port):
+    peer = c_writer.get_extra_info("peername")
+    peer = peer[0] if peer else "?"
+    try:
+        b_reader, b_writer = await asyncio.open_connection("127.0.0.1", backend_port)
+    except OSError as e:
+        log.error("%s: usbipd on port %d is not answering: %s", peer, backend_port, e)
+        c_writer.close()
+        return
+    tune(c_writer)
+    tune(b_writer)
+    tasks = [
+        asyncio.create_task(client_to_backend(c_reader, b_writer, peer)),
+        asyncio.create_task(pipe(b_reader, c_writer)),
+    ]
+    try:
+        # Either side closing ends the session.
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for t in pending:
+            t.cancel()
+        for t in done:
+            if t.exception() and not isinstance(t.exception(), (ConnectionError, asyncio.IncompleteReadError)):
+                log.warning("%s: %r", peer, t.exception())
+    finally:
+        for w in (c_writer, b_writer):
+            w.close()
+
+
+async def main(listen_port, backend_port):
+    server = await asyncio.start_server(
+        lambda r, w: handle(r, w, backend_port), host=None, port=listen_port, reuse_address=True
+    )
+    log.info("listening on %d, forwarding to usbipd on 127.0.0.1:%d", listen_port, backend_port)
+    async with server:
+        await server.serve_forever()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__.strip().splitlines()[-1].strip())
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    asyncio.run(main(int(sys.argv[1]), int(sys.argv[2])))

@@ -19,14 +19,32 @@
         systemd-analyze verify
         /etc/systemd/system/usbipd.service
         /etc/systemd/system/usbip-bind@.service
+        /etc/systemd/system/usbip-relay.service
       changed_when: false
 
     - name: Gather service state
       ansible.builtin.service_facts:
 
-    - name: Usbipd is enabled
+    - name: Usbipd and the relay in front of it are enabled, and the relay runs
       ansible.builtin.assert:
-        that: ansible_facts.services['usbipd.service'].status == 'enabled'
+        that:
+          - ansible_facts.services['usbipd.service'].status == 'enabled'
+          - ansible_facts.services['usbip-relay.service'].status == 'enabled'
+          - ansible_facts.services['usbip-relay.service'].state == 'running'
+
+    - name: Relay answers on the public port
+      ansible.builtin.wait_for:
+        port: 3240
+        timeout: 10
+
+    - name: Read usbipd's unit
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/usbipd.service
+      register: usbip_verify_usbipd
+
+    - name: Usbipd moved behind the relay
+      ansible.builtin.assert:
+        that: "'--tcp-port 3242' in (usbip_verify_usbipd.content | b64decode)"
 
     - name: Read udev rules
       ansible.builtin.slurp:

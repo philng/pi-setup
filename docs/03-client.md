@@ -69,6 +69,10 @@ top of the same driver; if you installed it earlier, uninstall it first so only
 one copy of the driver is installed and its auto-reconnect favourites don't
 fight the script.
 
+The Steam Controller Puck needs the Pi's relay (on by default, see
+[Why the relay](02-usbip-server.md#why-the-relay)): current usbip-win2
+releases have a bug that otherwise stops Steam from initialising it.
+
 ### 2. Install the script
 
 In an **Administrator** PowerShell, from a clone of this repo (or just the
@@ -141,6 +145,8 @@ CI covers the script's logic with a fake `usbip.exe`; these need the real thing.
       and `usbip list -r pilab-living` shows the dongles again.
 - [ ] With the Pi unplugged, start a stream: it starts within about 20 seconds,
       without controllers, and the log says `gave up`.
+- [ ] With the Steam Controller Puck attached, Steam lists the controller and
+      Steam Input works in game (not just the lizard-mode mouse).
 - [ ] Mid-stream, reboot the Pi (`sudo reboot`): the controllers come back on
       their own within a minute or two of it booting.
 

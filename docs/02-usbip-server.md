@@ -62,8 +62,12 @@ Handy knobs (put them in `ansible/inventory/group_vars/` or `host_vars/`):
 
 (To try VirtualHere on a Pi instead, see [virtualhere.md](virtualhere.md).)
 
-- Installs `usbip`, loads the `usbip_host` kernel module at boot, and runs
-  `usbipd` on TCP 3240 (LAN only).
+- Installs `usbip`, loads the `usbip_host` kernel module at boot, and serves
+  USB/IP on TCP 3240 (LAN only).
+- Puts a small relay (`usbip-relay.service`) on 3240, in front of `usbipd` on
+  3242 (loopback only; the firewall never opens it). See
+  [Why the relay](#why-the-relay). Set `usbip_relay: false` to run `usbipd`
+  on 3240 directly.
 - Exports your dongles **automatically whenever they're plugged in**, matched
   by USB ID. Defaults:
   - any Steam Controller receiver (`28de:*`): the original one (`28de:1142`)
@@ -76,6 +80,23 @@ Handy knobs (put them in `ansible/inventory/group_vars/` or `host_vars/`):
 - A safety check runs before every export: it **never exports hubs, anything
   with a storage interface (like your boot SSD), or a device that's already
   exported**.
+
+### Why the relay
+
+Windows clients (usbip-win2 0.9.8.1 and older, and USBAnywhere, which bundles
+the same driver) wrongly mark control transfers "fail if the device sends
+less than asked for". Linux honours that, so when a device answers a HID
+`GET_REPORT` with a short reply (legal USB, and fine when it's plugged into
+Windows directly) the request fails. The Steam Controller Puck (`28de:1304`)
+does exactly that: Windows sees it, lizard mode mostly works, but Steam can't
+initialise it. Linux clients never set the flag.
+
+`usbip-relay` passes everything through and clears just that flag on endpoint
+0 IN requests. It's fixed upstream
+([usbip-win2 issue #203](https://github.com/vadimgrn/usbip-win2/issues/203),
+commit `c001d4f`); once a usbip-win2 release has it, `usbip_relay: false`
+retires the relay. `tests/usbip/test_relay.py` checks in CI that the relay
+changes nothing else, with URBs split at awkward places.
 
 ### Adding a dongle
 
@@ -140,9 +161,13 @@ What CI can't prove, because it needs your hardware:
 4. From the gaming PC: `usbip list -r pilab-living` lists the dongles (step 3
    sets up attaching them automatically).
 5. Plug a USB stick into the Pi: it must **not** show up in `usbip list -r`.
-6. From a device outside your LAN (e.g. phone on mobile data via a VPN that
+6. Steam Controller Puck from Windows: attach it with usbip-win2, open Steam
+   with the controller on. Steam shows the controller (Settings > Controller)
+   and Steam Input works, not just lizard-mode mouse. `journalctl -u usbip-relay`
+   on the Pi shows `... imports 1-1.3`.
+7. From a device outside your LAN (e.g. phone on mobile data via a VPN that
    isn't bridged), port 3240 should not be reachable.
-7. `pilab-rack` does **not** run usbip: `ssh admin@pilab-rack systemctl status usbipd`
+8. `pilab-rack` does **not** run usbip: `ssh admin@pilab-rack systemctl status usbipd`
    says the unit isn't found, and `usbip list -r pilab-rack` can't connect.
-8. `make apply LIMIT=pilab-rack` twice: the second run reports `changed=0`, and
+9. `make apply LIMIT=pilab-rack` twice: the second run reports `changed=0`, and
    `make health LIMIT=pilab-rack` passes.

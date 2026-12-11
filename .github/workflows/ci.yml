@@ -42,6 +42,7 @@ jobs:
       shell: ${{ steps.out.outputs.shell }}
       client_tests: ${{ steps.out.outputs.client_tests }}
       octoprint_tests: ${{ steps.out.outputs.octoprint_tests }}
+      usbip_tests: ${{ steps.out.outputs.usbip_tests }}
       new_pi_tests: ${{ steps.out.outputs.new_pi_tests }}
       boot: ${{ steps.out.outputs.boot }}
       lint: ${{ steps.out.outputs.lint }}
@@ -86,6 +87,10 @@ jobs:
               - *shared
               - ansible/roles/octoprint/files/**
               - tests/octoprint/**
+            usbip_tests:
+              - *shared
+              - ansible/roles/usbip/files/usbip-relay
+              - tests/usbip/**
             new_pi_tests:
               - *shared
               - scripts/**
@@ -108,7 +113,7 @@ jobs:
           FILTER: ${{ toJSON(steps.filter.outputs) }}
         run: |
           lint=false
-          for k in yaml ansible shell client_tests octoprint_tests new_pi_tests boot; do
+          for k in yaml ansible shell client_tests octoprint_tests usbip_tests new_pi_tests boot; do
             v=true
             [ "$PR" != true ] || v=$(jq -r --arg k "$k" '.[$k] // "false"' <<<"$FILTER")
             echo "$k=$v" | tee -a "$GITHUB_OUTPUT"
@@ -174,6 +179,9 @@ jobs:
       - name: OctoPrint device detection tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && needs.changes.outputs.octoprint_tests == 'true' }}
         run: tests/octoprint/test-devices.sh
+      - name: USB/IP relay tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && needs.changes.outputs.usbip_tests == 'true' }}
+        run: timeout 60 python3 tests/usbip/test_relay.py
       - name: New-Pi wizard tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && needs.changes.outputs.new_pi_tests == 'true' }}
         run: tests/bootstrap/test-new-pi.sh

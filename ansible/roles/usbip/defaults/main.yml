@@ -1,6 +1,15 @@
 ---
 usbip_port: 3240
 
+# Put a small relay (files/usbip-relay) on usbip_port, in front of usbipd on
+# usbip_backend_port (loopback only, never opened in the firewall). It clears a
+# flag usbip-win2 0.9.8.1 and older (and USBAnywhere) wrongly set on control
+# transfers, which stops Steam from initialising the Steam Controller puck.
+# Harmless for Linux clients. Turn off once a usbip-win2 release has the fix
+# (upstream commit c001d4f, issue #203).
+usbip_relay: true
+usbip_backend_port: 3242
+
 # Devices to export automatically whenever they're plugged in.
 # vid is required, pid optional (omit to match every product from that vendor).
 # Find IDs with `lsusb` on the Pi (ID vvvv:pppp).
