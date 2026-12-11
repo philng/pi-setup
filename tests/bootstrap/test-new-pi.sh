@@ -36,9 +36,9 @@ user_data() { python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1])); 
 # 1. Non-interactive: a new printer Pi joins `printers` and the card gets its settings.
 setup
 if run --yes --role printer --hostname printer2 --boot "$WORK/boot" >"$WORK/out" 2>&1 \
-  && [[ $(group_of printer2) == "printers printer2" ]] \
+  && [[ $(group_of printer2) == "printers printer2.home.arpa" ]] \
   && [[ $(user_data) == "printer2 admin" ]] \
-  && [[ $(group_of octopi) == "printers octopi" ]]; then
+  && [[ $(group_of octopi) == "printers octopi.home.arpa" ]]; then
   pass "non-interactive new printer"
 else fail "non-interactive new printer"; cat "$WORK/out"; fi
 
@@ -49,22 +49,22 @@ python3 - "$INV" <<'PY2'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-entry = "            pilab-living:\n              ansible_host: pilab-living\n"
+entry = "            pilab-living:\n              ansible_host: pilab-living.home.arpa\n"
 assert entry in s
 open(p, "w").write(s.replace(entry, ""))
 PY2
 if [[ -z $(group_of pilab-living) ]] \
   && run --yes --role usbip --hostname pilab-living --no-boot >"$WORK/out" 2>&1 \
-  && [[ $(group_of pilab-living) == "usbip pilab-living" && $(group_of octopi) == "printers octopi" ]]; then
+  && [[ $(group_of pilab-living) == "usbip pilab-living.home.arpa" && $(group_of octopi) == "printers octopi.home.arpa" ]]; then
   pass "first Pi in an empty group"
 else fail "first Pi in an empty group"; cat "$WORK/out"; fi
 
 # 1c. The shipped inventory: only pilab-living gets usbip; pilab-rack is in
 #     general (shared roles only), and a new general Pi joins it.
 setup
-if [[ $(group_of pilab-living) == "usbip pilab-living" && $(group_of pilab-rack) == "general pilab-rack" ]] \
+if [[ $(group_of pilab-living) == "usbip pilab-living.home.arpa" && $(group_of pilab-rack) == "general pilab-rack.home.arpa" ]] \
   && run --yes --role general --hostname rack2 --no-boot >"$WORK/out" 2>&1 \
-  && [[ $(group_of rack2) == "general rack2" && $(group_of pilab-rack) == "general pilab-rack" ]] \
+  && [[ $(group_of rack2) == "general rack2.home.arpa" && $(group_of pilab-rack) == "general pilab-rack.home.arpa" ]] \
   && ! run --yes --role usbip --hostname pilab-rack --no-boot >/dev/null 2>&1; then
   pass "living/rack split"
 else fail "living/rack split"; cat "$WORK/out"; fi
@@ -97,7 +97,7 @@ else fail "invalid hostname refused"; cat "$WORK/out"; fi
 setup
 printf '1\nusbip2\n\n%s\ny\nn\n' "$WORK/boot" > "$WORK/answers"
 if run --no-wait <"$WORK/answers" >"$WORK/out" 2>&1 \
-  && [[ $(group_of usbip2) == "usbip usbip2" ]] && [[ $(user_data) == "usbip2 admin" ]]; then
+  && [[ $(group_of usbip2) == "usbip usbip2.home.arpa" ]] && [[ $(user_data) == "usbip2 admin" ]]; then
   pass "interactive answers"
 else fail "interactive answers"; cat "$WORK/out"; fi
 
@@ -131,7 +131,7 @@ EOF
 chmod +x "$WORK/bin/ssh"
 rm -f "$WORK/ssh-count"
 if NEW_PI_WAIT_INTERVAL=0 run --wait --hostname octopi --yes >"$WORK/out" 2>&1 \
-  && grep -q "admin@octopi" "$WORK/ssh-args" && grep -q "make apply LIMIT=octopi" "$WORK/out"; then
+  && grep -q "HostKeyAlias=octopi admin@octopi.home.arpa" "$WORK/ssh-args" && grep -q "make apply LIMIT=octopi" "$WORK/out"; then
   pass "wait for SSH"
 else fail "wait for SSH"; cat "$WORK/out"; fi
 
