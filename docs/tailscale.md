@@ -60,7 +60,7 @@ Put these in `ansible/inventory/group_vars/pis.yml`, or `host_vars/<pi>.yml` for
 
 | Variable | Default | |
 | --- | --- | --- |
-| `tailscale_ssh` | `false` (`true` in this repo's `group_vars/pis.yml`) | [Tailscale SSH](#tailscale-ssh): logins over the tailnet checked by your access rules instead of SSH keys. Plain SSH with your key works over the tailnet without it |
+| `tailscale_ssh` | `false` | [Tailscale SSH](#tailscale-ssh): logins over the tailnet checked by your access rules instead of SSH keys. Plain SSH with your key works over the tailnet without it |
 | `tailscale_firewall_trust_tailnet` | `true` | `false`: let in only SSH from the tailnet, not every port |
 | `tailscale_login_wait` | `300` | Seconds `make apply` waits for you to open a Pi's login link. `0`: print it and carry on |
 | `tailscale_hostname` | inventory name | The Pi's name in the tailnet and in MagicDNS |
@@ -82,18 +82,58 @@ Tailscale's servers for a real login link and checks the Pi is waiting on it, wi
 wait turned off so nothing hangs: the run warns instead of failing, and a second run
 changes nothing. Opening the link needs your tailnet, so that part is in the smoke test.
 
+## LAN first
+
+`make ping`, `make apply` and the other targets reach each Pi over the LAN when they
+can, and over the tailnet when they can't, so it doesn't matter whether Tailscale is
+running on your computer:
+
+1. The Pi's LAN name (`ansible_host` in `ansible/inventory/hosts.yml`, e.g.
+   `octopi.home.arpa`) gets 3 seconds to answer on port 22.
+2. If it doesn't resolve or doesn't answer (you're away from home), the Pi's Tailscale
+   name (`tailscale_hostname`, the inventory name: `octopi`) is used through MagicDNS.
+
+`scripts/ssh-lan-first.py` does this as SSH's `ProxyCommand`, set for every Pi in
+`group_vars/pis.yml`, with only Python's standard library, so it works the same on
+Linux, macOS and WSL. Ansible keeps each SSH connection open for a minute, so the
+choice is made about once per Pi per run. `PI_LAN_TIMEOUT=10 make apply` gives a slow
+LAN longer.
+
+Both ways reach the same OpenSSH with the same host key, and SSH files it under the
+inventory name (`HostKeyAlias`), so switching between home and away never asks about
+host keys. After re-flashing a Pi: `ssh-keygen -R octopi` (`make new-pi` does it for
+you).
+
+For plain `ssh` by hand, the same in `~/.ssh/config` (adjust the path to your clone):
+
+```
+Host pilab-living pilab-rack octopi
+  User admin
+  ProxyCommand python3 ~/pi-setup/scripts/ssh-lan-first.py %n.home.arpa %p %n
+```
+
+Then `ssh octopi` goes over the LAN at home and the tailnet away, and shares
+known_hosts entries with Ansible.
+
 ## Tailscale SSH
 
-This repo turns on [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh)
-(`tailscale_ssh: true` in `group_vars/pis.yml`). An SSH connection that reaches a Pi
-over the tailnet is then let in by your Tailscale login and the tailnet policy, not
-by a key, so every computer signed in to your tailnet can run `make ping` and
-`make apply`: a laptop needs Tailscale, not its key in `secrets/authorized_keys`.
-SSH over the LAN is unchanged and still takes keys only, so a Pi stays reachable
-when Tailscale is down.
+Off in this repo (`tailscale_ssh: false` in `group_vars/pis.yml`). With it off, SSH
+over the tailnet is ordinary OpenSSH with your key, exactly like over the LAN, so
+`make apply` behaves the same wherever you are and the tailnet policy can't lock
+Ansible out. Each computer that runs `make apply` needs its key in
+`secrets/authorized_keys` ([a second computer](changing-settings.md#a-second-computer)).
 
-**Once, in the admin console:** open [Access controls](https://login.tailscale.com/admin/acls)
-and check the `ssh` section has an `accept` rule for your own devices, for example:
+[Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh) (`tailscale_ssh: true`)
+makes `tailscaled` answer SSH on the tailnet itself, letting logins in by your
+Tailscale account and the tailnet policy instead of keys. It was on here until it
+turned out to fight the LAN-first connection: at home Ansible goes over the LAN, where
+only keys work, so a computer without a key gains nothing; away from home, any policy
+without an `accept` rule for you (no rule: *tailnet policy does not permit you to SSH
+to this node*; the default `check` rule: a browser re-confirmation every 12 hours,
+which Ansible can't do) stops `make apply`.
+
+If you turn it back on, first add an `accept` rule under `ssh` in
+[Access controls](https://login.tailscale.com/admin/acls):
 
 ```json
 "ssh": [
@@ -106,36 +146,11 @@ and check the `ssh` section has an `accept` rule for your own devices, for examp
 ]
 ```
 
-To check which one you have: `ssh admin@octopi true` over the tailnet returns at
-once with `accept`, and prints a `login.tailscale.com` link and waits with `check`.
-In `make apply`, `check` shows up as *Timeout waiting for privilege escalation
-prompt* at **Wait until Ansible can log in again**.
-
-A new tailnet's default policy has the same rule with `"action": "check"`, which
-lets you in only after you re-confirm in a browser every 12 hours. Ansible can't
-open that page, so a run stalls on the first Pi that asks. With `check` you can
-still go first with `ssh admin@octopi exit`, open the link it prints, then run
-`make apply` within the 12 hours. `autogroup:self` covers Pis logged in with your
-own account, which is what the login link does; a Pi joined with a tagged auth key
-needs a rule naming that tag in `dst`.
-
-**Turning it on** needs one `make apply` from a computer the Pis already trust (its
-key is in their `authorized_keys`). If that computer reaches the Pis over the
-tailnet, switching cuts Ansible's own SSH session: the role switches in the
-background, reconnects (now through Tailscale SSH, so the `accept` rule must be in
-place first) and carries on. If it can't log in again, it stops with a message
-pointing here. After that:
-
-```bash
-tailscale status          # this computer is on the tailnet
-ping -c1 octopi           # the name gives a 100.x.y.z (tailnet) address
-make ping
-```
-
-If the name gives a LAN address (192.168..., 10...), SSH goes over the LAN and wants
-a key again. Use the tailnet name instead, for example
-`ssh admin@octopi.<your-tailnet>.ts.net` (shown in the admin console under
-**DNS**), or turn on **Use Tailscale DNS** in the Tailscale app.
+`autogroup:self` covers Pis logged in with your own account, which is what the login
+link does; a Pi joined with a tagged auth key needs a rule naming that tag in `dst`.
+Switching either way is one `make apply`. If Ansible is connected over the tailnet at
+the time, switching cuts its session: the role switches in the background, reconnects
+and carries on, and stops with a message pointing here if it can't log in again.
 
 ## Smoke test on the real Pis
 
@@ -145,7 +160,7 @@ a key again. Use the tailnet name instead, for example
 - [ ] Each Pi shows up under **Machines** in the admin console with its inventory
       name (`octopi`, `pilab-living`, `pilab-rack`), and you've disabled key expiry on it
 - [ ] `make apply` again: `changed=0`, and no login link is printed
-- [ ] `ssh admin@pilab-living` and `ssh admin@pilab-rack` still work from the LAN, without Tailscale on your computer
+- [ ] `ssh admin@pilab-living.home.arpa` and `ssh admin@pilab-rack.home.arpa` still work from the LAN, without Tailscale on your computer
 - [ ] From a computer on the tailnet but not on your LAN (e.g. a laptop on a phone
       hotspot): `ssh admin@octopi` logs in
 - [ ] From that computer, <http://octopi> loads OctoPrint
@@ -153,8 +168,13 @@ a key again. Use the tailnet name instead, for example
       (a direct connection, not `via DERP`)
 - [ ] OctoEverywhere still shows the printer online on octoeverywhere.com
 - [ ] `make health` shows `Tailscale: Running` for each Pi
-- [ ] With `tailscale_ssh: true`, from a computer whose key is NOT in
-      `secrets/authorized_keys` (e.g. a Mac on the tailnet): `make ping` answers
-      `pong` for every Pi, and `make apply` runs without a browser prompt
-- [ ] From that computer on the LAN, by the Pi's LAN IP: `ssh admin@<ip>` is still
-      refused (`Permission denied (publickey)`), so the LAN still needs a key
+- [ ] At home with Tailscale running on your computer: `make apply LIMIT=pilab-living`
+      works, and `ss -tn dst :22` (macOS:
+      `netstat -an | grep '\.22 '`) during the run shows the Pi's LAN address, not
+      100.x
+- [ ] Away from home (phone hotspot), signed in to the tailnet: `make ping` answers
+      `pong` for every Pi, with no host key question
+- [ ] Back home: `make ping` again, still no host key question
+- [ ] `tailscale debug prefs | grep RunSSH` on each Pi says `false` after `make apply`
+- [ ] `ssh admin@octopi` over the tailnet from a computer whose key is NOT in
+      `secrets/authorized_keys` is refused (`Permission denied (publickey)`)

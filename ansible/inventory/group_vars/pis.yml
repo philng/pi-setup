@@ -3,9 +3,23 @@
 # and creates it on first boot, so change it only here (then re-flash).
 ansible_user: admin
 
-# Tailscale SSH: over the tailnet, logins are checked against your Tailscale
-# account and the tailnet policy, not SSH keys, so any computer signed in to your
-# tailnet can run make apply without its key in secrets/authorized_keys. SSH over
-# the LAN still takes keys only. Your tailnet policy needs an "accept" SSH rule;
-# see docs/tailscale.md#tailscale-ssh.
-tailscale_ssh: true
+# How Ansible reaches a Pi: over the LAN first, at its ansible_host in hosts.yml
+# (<name>.home.arpa); if that doesn't answer within a few seconds (away from
+# home), over the tailnet by its Tailscale name. scripts/ssh-lan-first.py picks
+# the way for each connection. HostKeyAlias files the Pi's host key under its
+# inventory name either way, so switching never asks about host keys.
+# Plain `ssh admin@<name>` by hand: docs/tailscale.md#lan-first.
+pi_tailnet_name: "{{ tailscale_hostname | default(inventory_hostname) }}"
+ansible_ssh_common_args: >-
+  -o HostKeyAlias={{ inventory_hostname }}
+  -o ProxyCommand={{ (ansible_playbook_python | quote ~ ' '
+     ~ (inventory_dir ~ '/../../scripts/ssh-lan-first.py') | quote
+     ~ ' %h %p ' ~ pi_tailnet_name | quote) | quote }}
+
+# Tailscale SSH off: SSH over the tailnet is plain OpenSSH with your key, the
+# same as over the LAN, so make apply works the same from anywhere and a tailnet
+# policy can't lock Ansible out. Each computer that runs make apply needs its key
+# in secrets/authorized_keys (docs/changing-settings.md#a-second-computer).
+# true: tailscaled answers SSH over the tailnet itself, checked against your
+# tailnet policy instead of keys (docs/tailscale.md#tailscale-ssh).
+tailscale_ssh: false

@@ -137,8 +137,7 @@ until `make new-pi` adds it back.
 1. **Ethernet?** The Pi needs a cable to your router or a switch unless you added
    Wi-Fi. The port's lights should come on.
 2. **Waited long enough?** Give the first boot 3 to 5 minutes.
-3. **Find its IP:** try `ping -c1 pilab-living` (or `pilab-living.lan` /
-   `.home`, if your router adds a suffix). Otherwise look in your router's device or
+3. **Find its IP:** try `ping -c1 pilab-living.home.arpa`. Otherwise look in your router's device or
    DHCP list for the hostname or a "Raspberry Pi" device, and try
    `ssh admin@<that IP>`.
 4. **Found the IP but the name doesn't resolve?** Set `ansible_host: <IP>` for that

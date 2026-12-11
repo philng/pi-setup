@@ -17,6 +17,8 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 INVENTORY=$REPO_ROOT/ansible/inventory/hosts.yml
 GROUP_VARS=$REPO_ROOT/ansible/inventory/group_vars/pis.yml
+# Your router's local DNS domain: a new Pi goes into hosts.yml as <name>.<this>.
+LAN_DOMAIN=${PI_LAN_DOMAIN:-home.arpa}
 # Seconds between SSH attempts, and how long to wait in total (tests shorten these).
 WAIT_INTERVAL=${NEW_PI_WAIT_INTERVAL:-10}
 WAIT_TIMEOUT=${NEW_PI_WAIT_TIMEOUT:-600}
@@ -127,12 +129,12 @@ ansible_host_of() {  # the address Ansible will use for a host
 add_to_group() {  # add_to_group HOST GROUP: insert right after "hosts:" of GROUP
   local host=$1 group=$2 tmp
   tmp=$(mktemp "${TMPDIR:-/tmp}/hosts.XXXXXX")
-  awk -v h="$host" -v g="$group" '
+  awk -v h="$host" -v g="$group" -v d="$LAN_DOMAIN" '
     { print }
     $0 ~ "^        " g ":[[:space:]]*$" { ing = 1; next }
     ing && /^          hosts:[[:space:]]*$/ {
       print "            " h ":"
-      print "              ansible_host: " h
+      print "              ansible_host: " h "." d
       done = 1; ing = 0; next
     }
     /^        [^ ]/ { ing = 0 }
@@ -163,13 +165,18 @@ wait_for_pi() {
   say "when SSH lets you in. Ctrl-C to stop; resume later with:"
   say "  make wait-pi HOST=$HOST"
   # A re-flashed Pi has new host keys; forget the old ones so SSH doesn't refuse.
-  if [[ -f $HOME/.ssh/known_hosts ]] && ssh-keygen -F "$addr" >/dev/null 2>&1; then
-    ssh-keygen -R "$addr" >/dev/null 2>&1 && say "(Forgot the old host key for $addr: a new flash makes new ones.)"
-  fi
+  # Ansible files them under the inventory name (HostKeyAlias, group_vars/pis.yml),
+  # and so does the check below; older runs used the address.
+  local name
+  for name in "$HOST" "$addr"; do
+    if [[ -f $HOME/.ssh/known_hosts ]] && ssh-keygen -F "$name" >/dev/null 2>&1; then
+      ssh-keygen -R "$name" >/dev/null 2>&1 && say "(Forgot the old host key for $name: a new flash makes new ones.)"
+    fi
+  done
   start=$(date +%s)
   while :; do
     if err=$(ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new \
-      "$user@$addr" true 2>&1); then
+      -o HostKeyAlias="$HOST" "$user@$addr" true 2>&1); then
       echo
       ok "ssh $user@$addr works"
       return 0
@@ -194,7 +201,7 @@ wait_for_pi() {
       *"Host key verification failed"* | *"REMOTE HOST IDENTIFICATION HAS CHANGED"*)
         echo
         say "SSH has an old host key for $addr. Remove it and try again:"
-        say "  ssh-keygen -R $addr && make wait-pi HOST=$HOST"
+        say "  ssh-keygen -R $HOST && make wait-pi HOST=$HOST"
         return 1 ;;
       *"resolve"* | *"not known"*)
         printf '\r  %s not on the network yet...                  ' "$addr" ;;
@@ -239,7 +246,7 @@ USER_NAME=$(login_user)
 if [[ $WAIT_ONLY -eq 1 ]]; then
   [[ -n $HOST ]] || die "--wait needs --hostname (make wait-pi HOST=octopi)"
   [[ -n $(group_of "$HOST") ]] || die "$HOST is not in $INVENTORY"
-  ADDR=$(ansible_host_of "$HOST"); ADDR=${ADDR:-$HOST}
+  ADDR=$(ansible_host_of "$HOST"); ADDR=${ADDR:-$HOST.$LAN_DOMAIN}
   wait_for_pi "$USER_NAME" "$ADDR" || exit 1
   next_steps "$USER_NAME" "$ADDR"
   exit 0
@@ -355,10 +362,10 @@ if [[ -z $CURRENT ]]; then
     die "couldn't find group '$GROUP' in $INVENTORY. Add this under it by hand:
           hosts:
             $HOST:
-              ansible_host: $HOST"
+              ansible_host: $HOST.$LAN_DOMAIN"
   fi
 fi
-ADDR=$(ansible_host_of "$HOST"); ADDR=${ADDR:-$HOST}
+ADDR=$(ansible_host_of "$HOST"); ADDR=${ADDR:-$HOST.$LAN_DOMAIN}
 
 if [[ $NO_BOOT -eq 1 ]]; then
   say

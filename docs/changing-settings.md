@@ -59,11 +59,10 @@ Everything in `secrets/` (SSH keys, Wi-Fi, the OctoPrint password, a VirtualHere
 licence) is git-ignored, so a fresh clone on another computer, a laptop say, has
 none of it. To run `make` from there:
 
-1. **Reaching the Pis.** Sign the laptop in to your tailnet. With Tailscale SSH (on in
-   this repo, see [tailscale.md](tailscale.md#tailscale-ssh)) the Pis let it in over
-   the tailnet without its key. Without Tailscale, add its public key to
-   `secrets/authorized_keys` on a computer that already works and `make apply` there.
-   `make ping` on the laptop says which of these is missing.
+1. **Reaching the Pis.** Add the laptop's public key to `secrets/authorized_keys` on a
+   computer that already works and `make apply` there. The Pis then let the laptop in
+   over the LAN, and over the tailnet when it's signed in to your tailnet and away
+   from home. `make ping` on the laptop says what's missing.
 2. **The secrets.** Copy the `secrets/` folder over yourself (for example with
    `scp -r secrets/ laptop:pi-setup/`, or a password manager), never through git.
    Without it, `make apply` still works and leaves Wi-Fi and the SSH keys as they

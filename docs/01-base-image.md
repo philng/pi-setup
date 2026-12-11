@@ -196,8 +196,11 @@ make ping   # first run installs Ansible into .venv/. Expect: <each Pi> | SUCCES
 
 ### How your computer finds the Pis
 
-Everything here uses the plain hostnames `pilab-living`, `pilab-rack` and `octopi`, which your router's
-DNS answers for its DHCP clients (most home routers do). `.local` (mDNS) names are
+Ansible reaches each Pi by its LAN name, `pilab-living.home.arpa`, `pilab-rack.home.arpa`
+and `octopi.home.arpa` (`ansible_host` in `ansible/inventory/hosts.yml`), which your router's
+DNS answers for its DHCP clients. If the LAN name doesn't answer within a few seconds,
+away from home say, it uses the Pi's Tailscale name instead
+([details](tailscale.md#lan-first)). `.local` (mDNS) names are
 not used: WSL usually can't resolve them, and anything on the LAN can answer for a
 `.local` name, which matters for the gaming PC's usbip connection.
 
@@ -205,9 +208,9 @@ not used: WSL usually can't resolve them, and anything on the LAN can answer for
   usually "reserve IP" or "static lease" next to the Pi). The address then never
   changes, so a Pi can't drop off the network after a lease renewal, and the name
   keeps pointing at the right Pi.
-- **Check the name resolves:** `ping -c1 pilab-living`. If it doesn't, try `pilab-living.lan` or
-  `pilab-living.home` (some routers add a suffix; your computer adds it for you if it
-  uses the router's DNS).
+- **Check the name resolves:** `ping -c1 pilab-living.home.arpa`. If your router uses
+  another suffix (`.lan`, `.home`), change `ansible_host` in `hosts.yml`, and run
+  `make new-pi` with `PI_LAN_DOMAIN=<suffix>` so new Pis get it too.
 - **Fallback:** set `ansible_host` to the Pi's IP in `ansible/inventory/hosts.yml`,
   for example `ansible_host: 192.168.1.50`, and pass the IP to
   `client/linux/install.sh` on the gaming PC. With a reservation, the IP is as

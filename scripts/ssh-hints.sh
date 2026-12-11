@@ -24,22 +24,19 @@ if [[ -n $dns ]]; then
   shown=1
   echo
   echo "This computer can't find these Pis by name: $dns"
-  echo "  - Away from home, or the names don't resolve? Install Tailscale on this computer,"
-  echo "    log in to the same tailnet, and turn on 'Use Tailscale DNS' (MagicDNS)."
-  echo "    Check with: tailscale status"
-  echo "  - At home: check the router's DNS knows the name: ping -c1 ${dns%% *}"
+  echo "  (Ansible tries the LAN name first, then the tailnet name; neither resolved.)"
+  echo "  - At home: check the router's DNS knows the LAN name: ping -c1 ${dns%% *}.home.arpa"
   echo "    If not, set ansible_host to the Pi's IP in ansible/inventory/hosts.yml."
+  echo "  - Away from home: install Tailscale on this computer, log in to the same tailnet,"
+  echo "    and turn on 'Use Tailscale DNS' (MagicDNS). Check with: tailscale status"
 fi
 if [[ -n $key ]]; then
   shown=1
   echo
   echo "These Pis answer but don't accept this computer's SSH key: $key"
-  echo "  - Over the tailnet, Tailscale SSH lets any computer signed in to your tailnet"
-  echo "    in without a key. Check 'tailscale status' works here and 'ping -c1 ${key%% *}'"
-  echo "    gives a 100.x address; also check your tailnet policy (docs/tailscale.md#tailscale-ssh)."
-  echo "  - Over the LAN, the Pis only take keys in secrets/authorized_keys, which is"
-  echo "    git-ignored, so a second computer starts with none. On a computer that works,"
-  echo "    append this computer's public key (~/.ssh/id_ed25519.pub) to it and make apply."
+  echo "  - The Pis only take keys in secrets/authorized_keys (over the LAN and the tailnet),"
+  echo "    which is git-ignored, so a second computer starts with none. On a computer that"
+  echo "    works, append this computer's public key (~/.ssh/id_ed25519.pub) to it and make apply."
   echo "  More: docs/changing-settings.md#a-second-computer"
   echo "  To see which keys SSH offers: ssh -v $user@${key%% *}"
 fi
@@ -54,8 +51,9 @@ if [[ -n $down ]]; then
   shown=1
   echo
   echo "These Pis' names resolve but nothing answers on SSH: $down"
+  echo "  (Ansible tries the LAN first, then the tailnet.)"
   echo "  Is the Pi powered and on the network (or on the tailnet, if you're away)?"
-  echo "  Check from here: ssh $user@${down%% *}"
+  echo "  Check from here: ssh $user@${down%% *}.home.arpa   (away: ssh $user@${down%% *})"
 fi
 if [[ $shown -eq 0 ]]; then
   echo
