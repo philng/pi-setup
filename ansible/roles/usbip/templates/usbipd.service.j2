@@ -9,7 +9,7 @@ Conflicts=virtualhere.service
 [Service]
 Type=simple
 ExecStartPre=/sbin/modprobe usbip_host
-ExecStart=/usr/sbin/usbipd --tcp-port {{ usbip_port }}
+ExecStart=/usr/sbin/usbipd --tcp-port {{ usbip_backend_port if usbip_relay else usbip_port }}
 Restart=on-failure
 RestartSec=2
 

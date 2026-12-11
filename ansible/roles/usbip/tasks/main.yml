@@ -32,6 +32,50 @@
     group: root
     mode: "0755"
 
+- name: Install the relay that fixes usbip-win2 control transfers
+  ansible.builtin.copy:
+    src: usbip-relay
+    dest: /usr/local/libexec/usbip-relay
+    owner: root
+    group: root
+    mode: "0755"
+  when: usbip_relay | bool
+  notify: Restart usbip relay
+
+- name: Install the relay's unit
+  ansible.builtin.template:
+    src: usbip-relay.service.j2
+    dest: /etc/systemd/system/usbip-relay.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: usbip_relay | bool
+  notify: [Reload systemd for usbip, Restart usbip relay]
+
+- name: Look for a relay left from before usbip_relay was turned off
+  ansible.builtin.stat:
+    path: /etc/systemd/system/usbip-relay.service
+  register: usbip_relay_unit
+  when: not usbip_relay | bool
+
+- name: Stop and remove the relay (usbip_relay is off)
+  when: not usbip_relay | bool and usbip_relay_unit.stat.exists
+  block:
+    - name: Stop and disable the relay
+      ansible.builtin.systemd_service:
+        name: usbip-relay
+        state: stopped
+        enabled: false
+
+    - name: Remove the relay
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/usbip-relay.service
+        - /usr/local/libexec/usbip-relay
+      notify: [Reload systemd for usbip, Restart usbipd]
+
 - name: Install systemd units
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -76,3 +120,12 @@
     state: started
   when: usbip_manage_kernel | bool
   tags: [molecule-notest]
+
+# Started with usbipd from now on (WantedBy=usbipd.service). It needs no kernel
+# module, so this runs in containers too.
+- name: Enable and start the relay
+  ansible.builtin.systemd_service:
+    name: usbip-relay
+    enabled: true
+    state: started
+  when: usbip_relay | bool

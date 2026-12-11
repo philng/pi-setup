@@ -13,6 +13,18 @@
     enabled: false
   when: virtualhere_usbipd_unit.stat.exists
 
+- name: Look for usbip's relay
+  ansible.builtin.stat:
+    path: /etc/systemd/system/usbip-relay.service
+  register: virtualhere_usbip_relay_unit
+
+- name: Stop and disable usbip's relay
+  ansible.builtin.systemd_service:
+    name: usbip-relay
+    state: stopped
+    enabled: false
+  when: virtualhere_usbip_relay_unit.stat.exists
+
 - name: Remove usbip's auto-export rules, boot module and firewall opening
   ansible.builtin.file:
     path: "{{ item }}"

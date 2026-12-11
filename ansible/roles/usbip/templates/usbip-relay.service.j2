@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# Clients connect here; usbipd itself listens on {{ usbip_backend_port }}. See files/usbip-relay.
+[Unit]
+Description=USB/IP relay in front of usbipd (fixes usbip-win2 control transfers)
+After=network-online.target
+Wants=network-online.target
+PartOf=usbipd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/usbip-relay {{ usbip_port }} {{ usbip_backend_port }}
+Restart=on-failure
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=usbipd.service
