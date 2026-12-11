@@ -22,7 +22,7 @@
     - /etc/modules-load.d/usbip.conf
     - /etc/nftables.d/30-usbip.nft
   register: virtualhere_usbip_files
-  notify: Reload nftables
+  notify: Reload nftables for VirtualHere
 
 # Hand exported dongles back to their normal drivers, so VirtualHere can share them.
 - name: Release devices still exported over usbip

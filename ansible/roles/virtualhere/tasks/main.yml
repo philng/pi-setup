@@ -41,7 +41,7 @@
   loop:
     - /etc/systemd/system/virtualhere.service
     - /usr/local/sbin/vhusbdarm64
-  notify: Reload systemd
+  notify: Reload systemd for VirtualHere
 
 - name: Create the binary and config folders
   ansible.builtin.file:
@@ -98,7 +98,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify: [Reload systemd, Restart VirtualHere]
+  notify: [Reload systemd for VirtualHere, Restart VirtualHere]
 
 - name: Pull newer base images daily
   ansible.builtin.systemd_service:
@@ -113,7 +113,7 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Reload nftables
+  notify: Reload nftables for VirtualHere
 
 # Quadlet units start at boot from their [Install] section; systemctl enable
 # doesn't apply to generated units.

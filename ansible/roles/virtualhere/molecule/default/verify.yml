@@ -177,3 +177,14 @@
     - name: Usbipd is enabled again
       ansible.builtin.assert:
         that: ansible_facts.services['usbipd.service'].status == 'enabled'
+
+    - name: Read the live firewall after switching back
+      ansible.builtin.command: nft list table inet pilab
+      register: virtualhere_verify_nft_back
+      changed_when: false
+
+    - name: Port 3240 is open again and 7575 is closed
+      ansible.builtin.assert:
+        that:
+          - "'tcp dport 3240 accept' in virtualhere_verify_nft_back.stdout"
+          - "'tcp dport 7575' not in virtualhere_verify_nft_back.stdout"

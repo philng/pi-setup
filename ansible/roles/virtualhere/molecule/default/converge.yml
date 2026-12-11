@@ -1,4 +1,5 @@
 ---
+# Both USB roles in one play with `when`, as in site.yml (see the usbip scenario).
 - name: Converge
   hosts: all
   become: true
@@ -7,4 +8,7 @@
     virtualhere_license_file: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/virtualhere-license"
   roles:
     - base
-    - virtualhere
+    - role: usbip
+      when: usb_server == 'usbip'
+    - role: virtualhere
+      when: usb_server == 'virtualhere'

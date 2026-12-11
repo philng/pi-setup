@@ -188,7 +188,8 @@ that Quadlet accepts the container file, that only the dongles are allowed, that
 the licence key came from the secrets file, and that the config merge keeps
 VirtualHere's own settings. It then starts the real `vhusbdarm64` in its
 container and checks it listens on 7575. Finally it switches back to usbip and
-checks that the container, image, binary and firewall opening are gone.
+checks that the container, image, binary and firewall opening are gone and
+that usbip's port 3240 is open again.
 
 Run it locally with `make molecule ROLE=virtualhere`.
 
@@ -218,4 +219,4 @@ What CI can't prove, because it needs your hardware:
 9. Switch back (`usb_server: usbip`, `make apply LIMIT=pilab-living`):
    `sudo podman ps -a` and `sudo podman images` no longer show VirtualHere or
    `debian:trixie-slim`, `usbipd` runs, and `usbip list -r pilab-living` lists
-   the dongles again.
+   the dongles again (from the gaming PC, so port 3240 is open again).
