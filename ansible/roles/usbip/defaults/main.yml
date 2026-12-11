@@ -3,7 +3,7 @@ usbip_port: 3240
 
 # Put a small relay (files/usbip-relay) on usbip_port, in front of usbipd on
 # usbip_backend_port (loopback only, never opened in the firewall). It clears a
-# flag usbip-win2 0.9.8.1 and older (and USBAnywhere) wrongly set on control
+# flag usbip-win2 0.9.8.1 and older wrongly set on control
 # transfers, which stops Steam from initialising the Steam Controller puck.
 # Harmless for Linux clients. Turn off once a usbip-win2 release has the fix
 # (upstream commit c001d4f, issue #203).
@@ -41,6 +41,3 @@ usbip_ports: []
 usbip_manage_kernel: >-
   {{ ansible_facts['virtualization_type'] | default('')
      not in ['docker', 'podman', 'container', 'containerd'] }}
-
-# Switching a Pi back from VirtualHere removes this image (virtualhere_image).
-usbip_virtualhere_image: docker.io/library/debian:trixie-slim

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """USB/IP relay in front of usbipd that fixes a usbip-win2 bug.
 
-usbip-win2 (0.9.8.1 and older, and USBAnywhere, which bundles its driver) sets
-URB_SHORT_NOT_OK on control IN transfers. The Linux kernel honours the flag, so
+usbip-win2 (0.9.8.1 and older, and other Windows clients built on its driver)
+sets URB_SHORT_NOT_OK on control IN transfers. The Linux kernel honours the flag, so
 a device that answers a control request with fewer bytes than asked for fails
 it with -EREMOTEIO (-121), although a short control reply is legal USB and
 works when the device is plugged into Windows directly. HID GET_REPORT is the

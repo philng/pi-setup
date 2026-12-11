@@ -55,8 +55,7 @@ mkdir -p secrets && cat ~/.ssh/id_ed25519.pub >> secrets/authorized_keys
 
 ## A second computer
 
-Everything in `secrets/` (SSH keys, Wi-Fi, the OctoPrint password, a VirtualHere
-licence) is git-ignored, so a fresh clone on another computer, a laptop say, has
+Everything in `secrets/` (SSH keys, Wi-Fi, the OctoPrint password) is git-ignored, so a fresh clone on another computer, a laptop say, has
 none of it. To run `make` from there:
 
 1. **Reaching the Pis.** Add the laptop's public key to `secrets/authorized_keys` on a
@@ -67,8 +66,7 @@ none of it. To run `make` from there:
    `scp -r secrets/ laptop:pi-setup/`, or a password manager), never through git.
    Without it, `make apply` still works and leaves Wi-Fi and the SSH keys as they
    are on the Pis, and writes a new, unused `secrets/octoprint-admin-octopi`
-   (OctoPrint keeps its existing admin). But it **drops the VirtualHere licence**
-   from a Pi that has one, so copy `secrets/` before applying to that Pi.
+   (OctoPrint keeps its existing admin).
 
 ## Wi-Fi
 
