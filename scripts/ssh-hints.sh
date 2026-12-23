@@ -34,9 +34,10 @@ if [[ -n $key ]]; then
   shown=1
   echo
   echo "These Pis answer but don't accept this computer's SSH key: $key"
-  echo "  - The Pis only take keys in secrets/authorized_keys (over the LAN and the tailnet),"
-  echo "    which is git-ignored, so a second computer starts with none. On a computer that"
-  echo "    works, append this computer's public key (~/.ssh/id_ed25519.pub) to it and make apply."
+  echo "  - The Pis only take keys that were on your GitHub account, or in"
+  echo "    secrets/authorized_keys, at the last make apply. Add this computer's public key"
+  echo "    (~/.ssh/id_ed25519.pub) at https://github.com/settings/keys, then run make apply on a"
+  echo "    computer that works."
   echo "  More: docs/changing-settings.md#a-second-computer"
   echo "  To see which keys SSH offers: ssh -v $user@${key%% *}"
 fi

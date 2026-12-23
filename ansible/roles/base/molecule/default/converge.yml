@@ -10,5 +10,27 @@
     base_firewall_allow:
       - {port: 8080, proto: tcp, src: lan}
       - {port: 9999, proto: udp, src: any}
+    base_admin_github_users: [molecule-user]
+    base_admin_github_keys_url: http://127.0.0.1:18765
+  pre_tasks:
+    # Stands in for github.com. Stops by itself; if one from an earlier run still
+    # has the port, that one answers.
+    - name: Serve test keys on this computer
+      ansible.builtin.command: >-
+        {{ ansible_playbook_python }} -m http.server 18765
+        --bind 127.0.0.1 --directory {{ playbook_dir }}/github
+      async: 600
+      poll: 0
+      changed_when: false
+      delegate_to: localhost
+      become: false
+
+    - name: Wait for the test key server
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 18765
+        timeout: 20
+      delegate_to: localhost
+      become: false
   roles:
     - base

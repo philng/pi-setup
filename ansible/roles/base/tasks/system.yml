@@ -54,27 +54,8 @@
     mode: "0440"
     validate: /usr/sbin/visudo -cf %s
 
-- name: Read the authorized keys file on this computer
-  ansible.builtin.set_fact:
-    base_admin_keys: >-
-      {{ (lookup('ansible.builtin.file', base_admin_authorized_keys_file)
-          if base_admin_authorized_keys_file is file else '').splitlines()
-         | map('trim') | select('match', '^(ssh-|ecdsa-|sk-)') | list }}
-
-- name: Refuse to empty authorized_keys
-  ansible.builtin.assert:
-    that: base_admin_keys | length > 0
-    fail_msg: >-
-      base_admin_authorized_keys_exclusive is true but {{ base_admin_authorized_keys_file }}
-      has no keys: that would lock you out of {{ inventory_hostname }}.
-  when: base_admin_authorized_keys_exclusive | bool
-
-- name: Authorized SSH keys for the login user
-  ansible.posix.authorized_key:
-    user: "{{ base_admin_user }}"
-    key: "{{ base_admin_keys | join('\n') }}"
-    exclusive: "{{ base_admin_authorized_keys_exclusive | bool }}"
-  when: base_admin_keys | length > 0
+- name: SSH keys for the login user
+  ansible.builtin.import_tasks: ssh_keys.yml
 
 # --- First-boot leftovers ----------------------------------------------------
 - name: Stop cloud-init from re-running at boot

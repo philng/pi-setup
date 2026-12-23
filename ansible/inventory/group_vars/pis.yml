@@ -3,6 +3,11 @@
 # and creates it on first boot, so change it only here (then re-flash).
 ansible_user: admin
 
+# Every SSH key on these GitHub accounts may log in to every Pi, as of the last
+# make apply (docs/changing-settings.md#ssh-keys). If you rename the account,
+# change it here right away: someone else could take the old name.
+base_admin_github_users: [philng]
+
 # How Ansible reaches a Pi: over the LAN first, at its ansible_host in hosts.yml
 # (<name>.home.arpa); if that doesn't answer within a few seconds (away from
 # home), over the tailnet by its Tailscale name. scripts/ssh-lan-first.py picks
@@ -19,7 +24,8 @@ ansible_ssh_common_args: >-
 # Tailscale SSH off: SSH over the tailnet is plain OpenSSH with your key, the
 # same as over the LAN, so make apply works the same from anywhere and a tailnet
 # policy can't lock Ansible out. Each computer that runs make apply needs its key
-# in secrets/authorized_keys (docs/changing-settings.md#a-second-computer).
+# on GitHub (below) or in secrets/authorized_keys
+# (docs/changing-settings.md#a-second-computer).
 # true: tailscaled answers SSH over the tailnet itself, checked against your
 # tailnet policy instead of keys (docs/tailscale.md#tailscale-ssh).
 tailscale_ssh: false

@@ -25,7 +25,7 @@ it attaches from `pilab-living`.
 - Hostname from the inventory (and `/etc/hosts`), timezone, keyboard layout, a few
   basic packages
 - **Login user:** groups, passwordless sudo, no password, and the SSH keys from
-  `secrets/authorized_keys` on your computer. These were first-boot only before; now
+  your GitHub account and `secrets/authorized_keys` on your computer. These were first-boot only before; now
   `make apply` changes them on deployed Pis too, then turns cloud-init off. See
   [changing-settings.md](changing-settings.md)
 - **Firewall (nftables):** inbound is blocked by default. SSH and mDNS are allowed
