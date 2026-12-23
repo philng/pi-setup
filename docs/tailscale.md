@@ -120,8 +120,8 @@ known_hosts entries with Ansible.
 Off in this repo (`tailscale_ssh: false` in `group_vars/pis.yml`). With it off, SSH
 over the tailnet is ordinary OpenSSH with your key, exactly like over the LAN, so
 `make apply` behaves the same wherever you are and the tailnet policy can't lock
-Ansible out. Each computer that runs `make apply` needs its key in
-`secrets/authorized_keys` ([a second computer](changing-settings.md#a-second-computer)).
+Ansible out. Each computer that runs `make apply` needs its key on
+your GitHub account or in `secrets/authorized_keys` ([a second computer](changing-settings.md#a-second-computer)).
 
 [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh) (`tailscale_ssh: true`)
 makes `tailscaled` answer SSH on the tailnet itself, letting logins in by your
@@ -176,5 +176,5 @@ and carries on, and stops with a message pointing here if it can't log in again.
       `pong` for every Pi, with no host key question
 - [ ] Back home: `make ping` again, still no host key question
 - [ ] `tailscale debug prefs | grep RunSSH` on each Pi says `false` after `make apply`
-- [ ] `ssh admin@octopi` over the tailnet from a computer whose key is NOT in
-      `secrets/authorized_keys` is refused (`Permission denied (publickey)`)
+- [ ] `ssh admin@octopi` over the tailnet from a computer whose key is NOT on
+      your GitHub account or in `secrets/authorized_keys` is refused (`Permission denied (publickey)`)

@@ -1,0 +1,73 @@
+---
+# Who may log in as the login user: the keys in base_admin_authorized_keys_file
+# plus the ones on the GitHub accounts in base_admin_github_users.
+
+# Fetched by this computer, not the Pi: one place that needs to reach GitHub.
+- name: Fetch public keys from GitHub
+  ansible.builtin.uri:
+    url: "{{ base_admin_github_keys_url }}/{{ item }}.keys"
+    return_content: true
+    timeout: 10
+  loop: "{{ base_admin_github_users }}"
+  register: base_admin_github
+  delegate_to: localhost
+  become: false
+  check_mode: false  # read-only, and make check needs the answer
+  failed_when: false  # handled below
+
+- name: Say which GitHub keys couldn't be fetched
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: couldn't get {{ item.item }}'s SSH keys from {{ item.url | default(base_admin_github_keys_url) }}
+      ({{ item.msg | default('no answer') }}), so no keys were added from there.
+      Check the account name, or run make apply again later.
+  loop: "{{ base_admin_github.results | rejectattr('status', 'equalto', 200) | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+# An incomplete list must never be treated as the whole list.
+- name: Refuse to remove keys while GitHub's are unknown
+  ansible.builtin.assert:
+    that: base_admin_github.results | rejectattr('status', 'equalto', 200) | list | length == 0
+    fail_msg: >-
+      base_admin_authorized_keys_exclusive is true but the keys on GitHub couldn't be
+      fetched (see above): going on could lock you out of {{ inventory_hostname }}.
+  when: base_admin_authorized_keys_exclusive | bool
+
+# GitHub leaves out key comments, so name the account there instead. A key that
+# is in both places counts once (the file's line wins); otherwise its comment
+# would flip on every run.
+- name: Combine the keys file on this computer with the keys from GitHub
+  ansible.builtin.set_fact:
+    base_admin_keys: >-
+      {{ (base_admin_file_lines + base_admin_github_lines)
+         | map('trim') | select('match', '^(ssh-|ecdsa-|sk-)')
+         | map('split') | unique(case_sensitive=true, attribute=1) | map('join', ' ') | list }}
+  vars:
+    base_admin_file_lines: >-
+      {{ (lookup('ansible.builtin.file', base_admin_authorized_keys_file)
+          if base_admin_authorized_keys_file is file else '').splitlines() }}
+    base_admin_github_lines: >-
+      {%- set lines = [] -%}
+      {%- for r in base_admin_github.results if r.status == 200 -%}
+      {%- for line in r.content.splitlines() if line | trim -%}
+      {%- set _ = lines.append(line | trim ~ ' github:' ~ r.item) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ lines }}
+
+- name: Refuse to empty authorized_keys
+  ansible.builtin.assert:
+    that: base_admin_keys | length > 0
+    fail_msg: >-
+      base_admin_authorized_keys_exclusive is true but there are no keys in
+      {{ base_admin_authorized_keys_file }} or on GitHub: that would lock you out
+      of {{ inventory_hostname }}.
+  when: base_admin_authorized_keys_exclusive | bool
+
+- name: Authorized SSH keys for the login user
+  ansible.posix.authorized_key:
+    user: "{{ base_admin_user }}"
+    key: "{{ base_admin_keys | join('\n') }}"
+    exclusive: "{{ base_admin_authorized_keys_exclusive | bool }}"
+  when: base_admin_keys | length > 0

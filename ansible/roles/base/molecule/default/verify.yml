@@ -124,15 +124,55 @@
           - "'XKBLAYOUT=\"us\"' in (base_verify_system.results[1].content | b64decode)"
           - base_verify_tz.stat.lnk_source is search('Europe/London')
 
-    - name: Exactly the keys in the keys file (the stray one is gone)
+    - name: Exactly the keys in the keys file and on GitHub (the stray one is gone)
       ansible.builtin.assert:
         that:
-          - base_verify_keys | length == 2
+          # molecule-two is in both places: once, with the file's comment.
+          - base_verify_keys | length == 3
+          - base_verify_keys | select('search', 'github:molecule-user') | list | length == 1
           - base_verify_keys | select('search', 'molecule-one') | list | length == 1
           - base_verify_keys | select('search', 'molecule-two') | list | length == 1
       vars:
         base_verify_keys: >-
           {{ (base_verify_system.results[2].content | b64decode).splitlines() | select | list }}
+
+    # Nothing listens on port 1, so these two act as if GitHub were down.
+    - name: GitHub unreachable, adding keys only
+      ansible.builtin.include_role:
+        name: base
+        tasks_from: ssh_keys.yml
+      vars:
+        base_admin_authorized_keys_file: /nonexistent
+        base_admin_github_users: [molecule-user]
+        base_admin_github_keys_url: http://127.0.0.1:1
+        base_admin_authorized_keys_exclusive: false
+
+    - name: GitHub unreachable, exclusive
+      block:
+        - name: Apply the keys
+          ansible.builtin.include_role:
+            name: base
+            tasks_from: ssh_keys.yml
+          vars:
+            base_admin_github_users: [molecule-user]
+            base_admin_github_keys_url: http://127.0.0.1:1
+            base_admin_authorized_keys_file: "{{ playbook_dir }}/authorized_keys"
+            base_admin_authorized_keys_exclusive: true
+      rescue:
+        - name: It stopped, as it should
+          ansible.builtin.set_fact:
+            base_verify_refused: true
+
+    - name: Read authorized_keys again
+      ansible.builtin.slurp:
+        src: /home/admin/.ssh/authorized_keys
+      register: base_verify_keys_after
+
+    - name: Exclusive refused to run, and no key was lost either time
+      ansible.builtin.assert:
+        that:
+          - base_verify_refused | default(false)
+          - base_verify_keys_after.content == base_verify_system.results[2].content
 
     - name: Read the login user
       ansible.builtin.getent:

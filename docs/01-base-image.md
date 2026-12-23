@@ -123,8 +123,8 @@ It checks the folder really is a Pi boot partition first, keeps Imager's origina
 files as `*.orig`, and needs no sudo or admin rights (apart from the WSL mount). Raspberry Pi OS (Trixie and later) reads these
 files with cloud-init on first boot to set the hostname, create your user with your
 SSH key, disable password login and turn on SSH. The script also adds the key to
-`secrets/authorized_keys` (git-ignored), which Ansible uses to keep each Pi's keys in
-step from then on.
+`secrets/authorized_keys` (git-ignored), which Ansible puts on every
+Pi from then on, along with the keys on your GitHub account.
 
 Eject the drive (Finder, File Explorer, or `udisksctl unmount -b /dev/sdX1` on Linux).
 

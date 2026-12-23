@@ -17,10 +17,16 @@ base_admin_groups: [users, adm, dialout, audio, netdev, video, plugdev, input, g
 # Public keys allowed to log in as the login user, one per line (a plain
 # authorized_keys file). It lives on YOUR computer, git-ignored, and
 # scripts/configure-boot.sh adds each key it puts on a card. Missing or empty:
-# keys on the Pi are left as they are.
+# only the GitHub keys below are added.
 base_admin_authorized_keys_file: "{{ playbook_dir }}/../secrets/authorized_keys"
-# true: the file is the whole list, so a key removed from it is removed from
-# every Pi on the next apply. Make sure the key you use is in the file first.
+# GitHub accounts whose SSH keys may log in too, read from
+# https://github.com/<user>.keys on every apply. Whoever controls one of these
+# accounts can log in to the Pis.
+base_admin_github_users: []
+base_admin_github_keys_url: https://github.com
+# true: the file and GitHub together are the whole list, so a key removed from
+# both is removed from every Pi on the next apply. Make sure the key you use is
+# in one of them first.
 base_admin_authorized_keys_exclusive: false
 
 # After the first apply, stop cloud-init from running again at boot: it would

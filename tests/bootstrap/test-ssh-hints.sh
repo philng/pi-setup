@@ -29,7 +29,7 @@ check "name not found (Linux)" \
 check "key refused, two Pis" \
   'octopi | UNREACHABLE! => {"msg": "Failed to connect to the host via ssh: admin@octopi: Permission denied (publickey)."}
 pilab-living | UNREACHABLE! => {"msg": "Failed to connect to the host via ssh: admin@pilab-living: Permission denied (publickey)."}' \
-  "SSH key: octopi pilab-living" "secrets/authorized_keys" "ssh -v admin@octopi"
+  "SSH key: octopi pilab-living" "secrets/authorized_keys" "github.com/settings/keys" "ssh -v admin@octopi"
 
 check "host key changed" \
   'octopi | UNREACHABLE! => {"msg": "Failed to connect to the host via ssh: @@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@ Host key verification failed."}' \

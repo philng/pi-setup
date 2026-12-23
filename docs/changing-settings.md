@@ -12,7 +12,7 @@ editing the repo (or a file in `secrets/`) and running `make apply`. No re-flash
 | `127.0.1.1` line in `/etc/hosts` | yes | yes (base) | follows the hostname |
 | Login user (`admin`) and its groups | yes | yes (base) | `ansible_user` in `group_vars/pis.yml`; `base_admin_groups` |
 | Passwordless sudo, no password | yes | yes (base) | |
-| SSH keys for the login user | the one key you flashed with | yes, from `secrets/authorized_keys` (base) | `secrets/authorized_keys`, see [SSH keys](#ssh-keys) |
+| SSH keys for the login user | the one key you flashed with | yes, from your GitHub account and `secrets/authorized_keys` (base) | GitHub, or `secrets/authorized_keys`, see [SSH keys](#ssh-keys) |
 | SSH on, key-only, no root | yes | yes (base) | `ansible/roles/base/tasks/ssh.yml` |
 | Ethernet (DHCP) | yes | left as is | |
 | Wi-Fi (optional) | if you gave it to `configure-boot.sh` | yes, from `secrets/wifi.yml` (network) | `secrets/wifi.yml`, see [Wi-Fi](#wi-fi) |
@@ -33,39 +33,49 @@ delete that file on the Pi.
 
 ## SSH keys
 
-`secrets/authorized_keys` on your computer is a plain authorized_keys file, one
-public key per line. It is git-ignored, so each computer you run Ansible from has
-its own copy. `configure-boot.sh` (and so `make new-pi`) adds the key it puts on a
-card to it, so it fills itself as you flash Pis. For a Pi you flashed before this
-existed, start it with:
+Every `make apply` lets two sets of public keys log in to every Pi:
 
-```bash
-mkdir -p secrets && cat ~/.ssh/id_ed25519.pub >> secrets/authorized_keys
-```
+- **The SSH keys on your GitHub account** (`base_admin_github_users` in
+  `group_vars/pis.yml`), read from `https://github.com/<user>.keys`. Open that page
+  to see the list. Only *authentication* keys are on it, not signing keys. On a Pi
+  they are marked `github:<user>`.
+- **`secrets/authorized_keys`** on your computer, a plain authorized_keys file, one
+  public key per line, for keys that aren't on GitHub. It is git-ignored, so each
+  computer has its own copy. `configure-boot.sh` (and so `make new-pi`) adds the key
+  it puts on a card to it.
 
-- **Add a key** (a new laptop, say): append its `.pub` line and run `make apply`.
-  Every Pi accepts it.
-- **Remove a key** everywhere: by default `make apply` only adds keys, so a key
-  someone may still need is never dropped by accident. To make the file the
-  complete list, set `base_admin_authorized_keys_exclusive: true` in
-  `group_vars/pis.yml`. Then a key removed from the file is removed from every Pi.
-  Check the key you log in with is in the file first; Ansible refuses to run
-  exclusive with an empty file.
-- No file, or an empty one: the keys on the Pis are left as they are.
+What to do:
+
+- **Add a key** (a new laptop, say): add its `.pub` at
+  <https://github.com/settings/keys> as an authentication key, then run `make apply`
+  on a computer that already gets in.
+- **Remove a key** everywhere: by default `make apply` only adds keys, so taking one
+  off GitHub does **not** take it off the Pis. Either delete its line from
+  `~/.ssh/authorized_keys` on each Pi, or set
+  `base_admin_authorized_keys_exclusive: true` in `group_vars/pis.yml`. Then GitHub
+  and the file together are the complete list, and any other key is removed from every
+  Pi. Check the key you log in with is in one of them first.
+- **GitHub can't be reached:** `make apply` prints a warning and leaves the GitHub keys
+  on the Pis as they are. With exclusive on it stops instead, so it can't lock you out.
+
+Anyone who gets into your GitHub account can add a key that reaches the Pis at your
+next `make apply`, so keep two-factor login on. If you rename the account, change
+`base_admin_github_users` right away: someone else could take the old name. To not use
+GitHub at all, set it to `[]`.
 
 ## A second computer
 
 Everything in `secrets/` (SSH keys, Wi-Fi, the OctoPrint password) is git-ignored, so a fresh clone on another computer, a laptop say, has
 none of it. To run `make` from there:
 
-1. **Reaching the Pis.** Add the laptop's public key to `secrets/authorized_keys` on a
-   computer that already works and `make apply` there. The Pis then let the laptop in
+1. **Reaching the Pis.** Add the laptop's public key to your GitHub account
+   ([SSH keys](#ssh-keys)) and `make apply` on a computer that already works. The Pis then let the laptop in
    over the LAN, and over the tailnet when it's signed in to your tailnet and away
    from home. `make ping` on the laptop says what's missing.
 2. **The secrets.** Copy the `secrets/` folder over yourself (for example with
    `scp -r secrets/ laptop:pi-setup/`, or a password manager), never through git.
-   Without it, `make apply` still works and leaves Wi-Fi and the SSH keys as they
-   are on the Pis, and writes a new, unused `secrets/octoprint-admin-octopi`
+   Without it, `make apply` still works and leaves Wi-Fi as it is on the
+   Pis, and writes a new, unused `secrets/octoprint-admin-octopi`
    (OctoPrint keeps its existing admin).
 
 ## Wi-Fi
@@ -117,7 +127,10 @@ What the container tests can't prove:
 4. Add a second public key to `secrets/authorized_keys`, `make apply`: it shows up
    in `~admin/.ssh/authorized_keys` on every Pi. Take it out again with
    `base_admin_authorized_keys_exclusive: true` and it disappears.
-5. Wi-Fi: with `secrets/wifi.yml` in place, `make apply`. On the Pi
+5. `make apply`, then `ssh admin@<pi> cat .ssh/authorized_keys` has every key on
+   `https://github.com/<user>.keys`, and `ssh admin@<pi>` works from each computer
+   whose key is there. A second `make apply` reports `changed=0`.
+6. Wi-Fi: with `secrets/wifi.yml` in place, `make apply`. On the Pi
    `nmcli -f NAME,DEVICE,STATE connection` shows `pi-setup-wifi` on `wlan0`,
    `ip route` lists the Wi-Fi default route with metric 600 after Ethernet's, and
    `sudo cat /etc/NetworkManager/system-connections/pi-setup-wifi.nmconnection` is
